@@ -1,0 +1,39 @@
+name: License list
+
+# Checks licenses/allow-list.txt, the one licence allow-list for every Escendit
+# repository, and that licenses/README.md shows the same list. Runs the tests
+# of scripts/check-license-list.sh, which repositories vendor to check their
+# own copies of the list.
+#
+# No `paths` filter: the check reads two files and needs no network, so it
+# always runs, and a required check never stays pending.
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  license-list:
+    name: License list
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the check
+        run: bash scripts/tests/check-license-list.test.sh
+
+      - name: Check the list and the README table
+        run: bash scripts/check-license-list.sh --markdown licenses/README.md "## Allow-list"
