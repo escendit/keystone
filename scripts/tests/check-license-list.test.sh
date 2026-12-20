@@ -212,6 +212,42 @@ Given_InvalidIdentifier_When_Checking_Then_Fails() {
   expect_output "\"GPL/LGPL\" is not an SPDX licence identifier"
 }
 
+Given_UnknownSpdxIdentifier_When_Checking_Then_Fails() {
+  append_to_list "any Made-Up-License-1.0"
+  run_check
+  expect_status 1
+  expect_output "\"Made-Up-License-1.0\" is not an SPDX licence identifier"
+}
+
+Given_DeprecatedSpdxIdentifier_When_Checking_Then_Fails() {
+  append_to_list "any GPL-2.0"
+  run_check
+  expect_status 1
+  expect_output "\"GPL-2.0\" is a deprecated SPDX licence identifier"
+}
+
+Given_SpdxIdsOption_When_Checking_Then_ReadsThatFile() {
+  printf 'MIT\n' > "$ROOT/ids.txt"
+  printf 'any MIT\n' > "$ROOT/$LIST"
+  run_check --spdx-ids ids.txt
+  expect_status 0
+  expect_output "ok: $LIST is valid"
+}
+
+Given_EmptySpdxIds_When_Checking_Then_RejectsEveryLicence() {
+  : > "$ROOT/ids.txt"
+  run_check --spdx-ids ids.txt
+  expect_status 1
+  expect_output "\"MIT\" is not an SPDX licence identifier"
+}
+
+Given_MissingSpdxIds_When_Checking_Then_FailsWithUsageError() {
+  mv "$ROOT/licenses/spdx-ids.txt" "$ROOT/spdx-ids.moved"
+  run_check
+  expect_status 2
+  expect_output "spdx-ids.txt not found"
+}
+
 Given_DuplicateLicence_When_Checking_Then_Fails() {
   append_to_list "any MIT"
   run_check
@@ -499,6 +535,11 @@ tests=(
   Given_ListFileOption_When_Listing_Then_ReadsThatFile
   Given_UnknownKind_When_Checking_Then_Fails
   Given_InvalidIdentifier_When_Checking_Then_Fails
+  Given_UnknownSpdxIdentifier_When_Checking_Then_Fails
+  Given_DeprecatedSpdxIdentifier_When_Checking_Then_Fails
+  Given_SpdxIdsOption_When_Checking_Then_ReadsThatFile
+  Given_EmptySpdxIds_When_Checking_Then_RejectsEveryLicence
+  Given_MissingSpdxIds_When_Checking_Then_FailsWithUsageError
   Given_DuplicateLicence_When_Checking_Then_Fails
   Given_DataLicenceWithoutPackage_When_Checking_Then_Fails
   Given_AnyLicenceWithPackage_When_Checking_Then_Fails
