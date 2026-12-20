@@ -5,7 +5,7 @@
 # `scripts/check-license-list.sh --list` or are checked against it.
 # licenses/README.md shows the same list as a table, with the conditions.
 #
-# One licence per line, as SPDX identifiers:
+# One licence per line, as current SPDX identifiers from licenses/spdx-ids.txt:
 #   any <licence>                    allowed for any dependency
 #   unmodified <licence>             allowed for dependencies used unmodified
 #   data <licence> <package>...      allowed for the named data packages only

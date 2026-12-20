@@ -5,8 +5,9 @@ only definition. This page shows the same list for people, and CI fails when the
 
 ## How repositories use it
 
-- A repository vendors `licenses/allow-list.txt` and `scripts/check-license-list.sh` at a
-  pinned keystone commit, and reviews every bump of that pin.
+- A repository vendors `licenses/allow-list.txt`, `licenses/spdx-ids.txt`, and
+  `scripts/check-license-list.sh` at a pinned keystone commit, and reviews every bump of that
+  pin.
 - Licence checkers that can read the list when they run take it from
   `bash scripts/check-license-list.sh --list`, one licence per line:
   - `any <licence>`: allowed for any dependency;
@@ -38,6 +39,23 @@ only definition. This page shows the same list for people, and CI fails when the
 | `MPL-2.0` | Unmodified dependencies only: taken from the registry as published, never vendored, copied, or patched (no Cargo `[patch]`, no `pnpm patch`). A patched copy needs maintainer approval. A shipped artifact that contains it names it in its SBOM |
 | `CC-BY-4.0` | Data packages only: `caniuse-lite` |
 | `CDLA-Permissive-2.0` | Data packages only: `webpki-roots` |
+
+## SPDX identifiers
+
+Every licence in the list has to be a current SPDX identifier. `scripts/check-license-list.sh`
+rejects one that SPDX doesn't list, or has deprecated (such as `GPL-2.0`, replaced by
+`GPL-2.0-only` and `GPL-2.0-or-later`).
+
+- The identifiers come from the SPDX License List,
+  [`spdx/license-list-data`](https://github.com/spdx/license-list-data), pinned to a release tag
+  and its commit SHA in [`spdx.lock.json`](spdx.lock.json).
+- [`spdx-ids.txt`](spdx-ids.txt) holds the identifiers of that release, one per line, with
+  `deprecated` after the ones SPDX replaced. Only identifiers are copied, never licence texts.
+  Don't edit it: `scripts/sync-spdx-ids.sh` generates it.
+- Renovate bumps the pin, and every bump is reviewed, never auto-merged. After a bump, run
+  `bash scripts/sync-spdx-ids.sh` and commit `spdx-ids.txt`. Until then, CI fails:
+  `bash scripts/sync-spdx-ids.sh --check` compares the file with the pinned release, and checks
+  that the tag still points at the pinned SHA.
 
 ## Rules
 

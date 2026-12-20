@@ -1,12 +1,14 @@
 name: License list
 
 # Checks licenses/allow-list.txt, the one licence allow-list for every Escendit
-# repository, and that licenses/README.md shows the same list. Runs the tests
-# of scripts/check-license-list.sh, which repositories vendor to check their
-# own copies of the list.
+# repository: every licence is a current SPDX identifier, and licenses/README.md
+# shows the same list. Checks that licenses/spdx-ids.txt matches the SPDX
+# License List release pinned in licenses/spdx.lock.json. Runs the tests of
+# scripts/check-license-list.sh, which repositories vendor to check their own
+# copies of the list, and of scripts/sync-spdx-ids.sh.
 #
-# No `paths` filter: the check reads two files and needs no network, so it
-# always runs, and a required check never stays pending.
+# No `paths` filter: the job is small, so it always runs, and a required check
+# never stays pending.
 on:
   pull_request:
   merge_group:
@@ -34,6 +36,15 @@ jobs:
 
       - name: Test the check
         run: bash scripts/tests/check-license-list.test.sh
+
+      - name: Test the SPDX identifier sync
+        run: bash scripts/tests/sync-spdx-ids.test.sh
+
+      - name: Check the SPDX identifiers against the pinned release
+        env:
+          # Only raises the GitHub API rate limit for the tag lookup.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash scripts/sync-spdx-ids.sh --check
 
       - name: Check the list and the README table
         run: bash scripts/check-license-list.sh --markdown licenses/README.md "## Allow-list"
