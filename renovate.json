@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "SPDX License List release in licenses/spdx.lock.json, pinned by tag and commit SHA (see licenses/README.md, SPDX identifiers)",
+      "managerFilePatterns": ["/^licenses/spdx\\.lock\\.json$/"],
+      "matchStrings": [
+        "\"repository\":\\s*\"(?<depName>[^\"]+)\",\\s*\"tag\":\\s*\"(?<currentValue>[^\"]+)\",\\s*\"sha\":\\s*\"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "github-tags"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The SPDX identifiers decide which licence names the allow-list accepts: never automerge. After a bump, run scripts/sync-spdx-ids.sh and commit licenses/spdx-ids.txt; the License list check stays red until then",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["spdx/license-list-data"],
+      "automerge": false
+    }
+  ]
+}

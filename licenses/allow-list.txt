@@ -1,0 +1,32 @@
+# The licence allow-list for every Escendit repository.
+#
+# This file is the only definition of the list. Repositories vendor it at a
+# pinned commit, and their licence checkers read it with
+# `scripts/check-license-list.sh --list` or are checked against it.
+# licenses/README.md shows the same list as a table, with the conditions.
+#
+# One licence per line, as current SPDX identifiers from licenses/spdx-ids.txt:
+#   any <licence>                    allowed for any dependency
+#   unmodified <licence>             allowed for dependencies used unmodified
+#   data <licence> <package>...      allowed for the named data packages only
+#
+# The keystone maintainers approve every change. A new licence, a removed
+# licence, or a changed condition needs an ADR in the repository that asks
+# for it first, linked from the PR. A new data package needs only the
+# keystone maintainers' approval, and it has to be data, not code.
+#
+# Decided in escendit/platform ADR 0009 (the licences) and ADR 0010 (this file).
+
+any MIT
+any Apache-2.0
+any BSD-2-Clause
+any BSD-3-Clause
+any ISC
+any Unicode-3.0
+any 0BSD
+any BlueOak-1.0.0
+any Zlib
+any BSL-1.0 # the Boost licence, not the Business Source License BUSL-1.1
+unmodified MPL-2.0
+data CC-BY-4.0 caniuse-lite # browser-support data under Browserslist and Vite
+data CDLA-Permissive-2.0 webpki-roots # the Mozilla root certificates
