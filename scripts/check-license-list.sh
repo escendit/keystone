@@ -144,36 +144,46 @@ read_table() {
   local file="$1" section="$2" name="$3"
   awk -v section="$section" -v name="$name" '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function starts(s, prefix) { return index(s, prefix) == 1 }
     function fail(msg) { print name ": " msg > "/dev/stderr"; failed = 1; exit 1 }
     $0 == section { in_section = 1; next }
     in_section && /^#/ { in_section = 0 }
     !in_section { next }
     { line = trim($0) }
-    !in_table && line == "| Licence | Allowed for |" { in_table = 1; found = 1; next }
-    in_table && line ~ /^\|[-| ]+\|$/ { next }
+    !in_table && line == "| Licence | Allowed for |" { in_table = 1; found = 1; separator = 1; next }
+    in_table && separator {
+      separator = 0
+      if (line ~ /^\|[ \t]*:?-+:?[ \t]*\|[ \t]*:?-+:?[ \t]*\|$/) next
+      fail("the table has no separator row")
+    }
     in_table && line !~ /^\|/ { in_table = 0; next }
     !in_table { next }
     {
       n = split(line, cells, "|")
-      if (n < 4) fail("malformed row: " line)
+      if (n != 4 || cells[1] != "" || cells[4] != "") fail("a row has two cells: " line)
       licence = trim(cells[2])
       condition = trim(cells[3])
       if (licence !~ /^`[^`]+`$/) fail("malformed licence cell: " licence)
       licence = substr(licence, 2, length(licence) - 2)
       if (licence in seen) fail(licence " is listed more than once")
       seen[licence] = 1
-      if (index(condition, "Any dependency") == 1) {
+      # A condition is its kind, optionally followed by an explanation after
+      # ". " (or ": " for unmodified). Anything else could change its meaning.
+      if (condition == "Any dependency" || starts(condition, "Any dependency. ")) {
         print "any " licence
-      } else if (index(condition, "Unmodified dependencies only") == 1) {
+      } else if (condition == "Unmodified dependencies only" \
+        || starts(condition, "Unmodified dependencies only: ") \
+        || starts(condition, "Unmodified dependencies only. ")) {
         print "unmodified " licence
-      } else if (index(condition, "Data packages only:") == 1) {
+      } else if (starts(condition, "Data packages only:")) {
+        rest = trim(substr(condition, length("Data packages only:") + 1))
+        if (rest == "") fail(licence ": a data licence names its packages")
+        if (rest !~ /^`[^`]+`([ \t]*,[ \t]*`[^`]+`)*$/) fail(licence ": a data row lists only its packages")
         packages = ""
-        rest = substr(condition, length("Data packages only:") + 1)
         while (match(rest, /`[^`]+`/)) {
           packages = packages " " substr(rest, RSTART + 1, RLENGTH - 2)
           rest = substr(rest, RSTART + RLENGTH)
         }
-        if (packages == "") fail(licence ": a data licence names its packages")
         print "data " licence packages
       } else {
         fail(licence ": unknown condition \"" condition "\"")
@@ -187,15 +197,19 @@ read_table() {
 }
 
 # Prints the licence settings of deny.toml $1 as lines:
+#   has-allow                            when [licenses] allow is set, even to []
 #   allow <licence>                      from [licenses] allow
 #   exception <crate> <licence>          from each [[licenses.exceptions]]
-#   error <message>                      for a shape this check can't read
-# Comments are dropped. Arrays may span several lines.
+#   error <message>                      for a key or shape this check can't vouch for
+# Comments are dropped. Arrays may span several lines. Strings may be basic
+# ("...") or literal ('...'). Dotted keys are resolved against their table, so
+# `licenses.allow` at the root counts as [licenses] allow.
 read_deny_toml() {
-  awk '
+  awk -v q="'" '
+    BEGIN { string = "\"[^\"]*\"|" q "[^" q "]*" q }
     function strings(s, out) {
       out = ""
-      while (match(s, /"[^"]*"/)) {
+      while (match(s, string)) {
         out = out " " substr(s, RSTART + 1, RLENGTH - 2)
         s = substr(s, RSTART + RLENGTH)
       }
@@ -209,6 +223,34 @@ read_deny_toml() {
       for (i = 1; i <= n; i++) print "exception " crate " " ids[i]
       in_exception = 0
     }
+    # Keys under [licenses] that can only narrow what cargo deny allows, or
+    # that only affect crates we publish ourselves. Any other key, such as
+    # allow-osi-fsf-free, copyleft, or default, could allow licences outside
+    # the list, so the check refuses to vouch for it.
+    function safe_licenses_key(k) {
+      return k == "licenses.version" || k == "licenses.confidence-threshold" \
+        || k == "licenses.unused-allowed-license" \
+        || index(k, "licenses.private.") == 1 || index(k, "licenses.clarify.") == 1
+    }
+    function store(k, v,  n, ids, i) {
+      if (in_exception && (k == "licenses.exceptions.crate" || k == "licenses.exceptions.name")) {
+        crate = strings(v)
+        gsub(/^ /, "", crate)
+      } else if (in_exception && k == "licenses.exceptions.allow") {
+        exception_allow = strings(v)
+      } else if (in_exception) {
+        # Other exception fields, such as version, do not widen it.
+      } else if (k == "licenses.allow") {
+        have_allow = 1
+        print "has-allow"
+        n = split(strings(v), ids, " ")
+        for (i = 1; i <= n; i++) print "allow " ids[i]
+      } else if (k == "licenses.exceptions") {
+        print "error inline exceptions"
+      } else if (index(k, "licenses.") == 1 && !safe_licenses_key(k)) {
+        print "error [licenses] key " substr(k, length("licenses.") + 1) " isn" q "t supported: it could allow licences outside the list"
+      }
+    }
     {
       sub(/#.*/, "")
       line = $0
@@ -217,13 +259,14 @@ read_deny_toml() {
     line == "" { next }
     collecting {
       buffer = buffer " " line
-      if (index(line, "]")) { collecting = 0; store(key, buffer) }
+      if (index(line, "]")) { collecting = 0; store(full, buffer) }
       next
     }
     line ~ /^\[/ {
       finish_exception()
       header = line
-      gsub(/[\[\] \t]/, "", header)
+      gsub(/[\[\] \t"]/, "", header)
+      gsub(q, "", header)
       section = header
       if (line ~ /^\[\[/ && section == "licenses.exceptions") {
         in_exception = 1; crate = ""; exception_allow = ""
@@ -234,31 +277,16 @@ read_deny_toml() {
       eq = index(line, "=")
       if (eq == 0) next
       key = substr(line, 1, eq - 1)
-      gsub(/[ \t]/, "", key)
+      gsub(/[ \t"]/, "", key)
+      gsub(q, "", key)
+      full = section == "" ? key : section "." key
       value = substr(line, eq + 1)
-      if (section == "licenses" && key == "exceptions") {
-        print "error inline exceptions"
-        next
-      }
       if (index(value, "[") && !index(value, "]")) {
         collecting = 1
         buffer = value
         next
       }
-      store(key, value)
-    }
-    function store(k, v) {
-      if (section == "licenses" && k == "allow") {
-        have_allow = 1
-        allow = strings(v)
-        n = split(allow, ids, " ")
-        for (i = 1; i <= n; i++) print "allow " ids[i]
-      } else if (in_exception && (k == "crate" || k == "name")) {
-        crate = strings(v)
-        gsub(/^ /, "", crate)
-      } else if (in_exception && k == "allow") {
-        exception_allow = strings(v)
-      }
+      store(full, value)
     }
     END {
       finish_exception()
@@ -331,7 +359,7 @@ for deny in ${deny_files[@]+"${deny_files[@]}"}; do
     esac
   done < <(sed -n 's/^error //p' <<< "$settings")
 
-  if grep -q '^allow ' <<< "$settings"; then
+  if grep -qx 'has-allow' <<< "$settings"; then
     while IFS= read -r licence; do
       [[ -n "$licence" ]] && deny_problem "[licenses] allow misses $licence"
     done < <(comm -23 <(printf '%s\n' "$expected_allow") <(printf '%s\n' "$actual_allow"))

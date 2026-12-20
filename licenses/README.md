@@ -48,8 +48,11 @@ only definition. This page shows the same list for people, and CI fails when the
   licence not listed here. The approval names the package and its use.
 - **`cargo deny`:** `[licenses] allow` holds exactly the `any` and `unmodified` licences. Each
   `[[licenses.exceptions]]` entry (with `crate` or `name`) only allows a data licence for a
-  package the list names for it. `cargo deny` can't see whether a crate is modified, so review
-  checks the `MPL-2.0` condition.
+  package the list names for it. Any other `[licenses]` key that could allow licences outside
+  the list, such as `allow-osi-fsf-free`, `copyleft`, or `default`, fails the check.
+  `[licenses.private]` and `[[licenses.clarify]]` are accepted, and review checks every clarify
+  entry. `cargo deny` can't see whether a crate is modified, so review checks the `MPL-2.0`
+  condition.
 
 ## Changing the list
 

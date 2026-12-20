@@ -103,6 +103,16 @@ EOF
   } > "$ROOT/deny.toml"
 }
 
+# Prepends lines $@ to deny.toml, before its first table.
+prepend_to_deny_toml() {
+  local file="$ROOT/deny.toml"
+  {
+    printf '%s\n' "$@"
+    cat "$file"
+  } > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
 # Replaces the first line of deny.toml that contains $1 with $2.
 replace_in_deny_toml() {
   local file="$ROOT/deny.toml"
@@ -271,6 +281,46 @@ Given_RowWithUnknownCondition_When_Checking_Then_Fails() {
   expect_output "$README: GPL-3.0-only: unknown condition"
 }
 
+Given_ConditionThatChangesTheMeaning_When_Checking_Then_Fails() {
+  delete_row "$README" ISC
+  add_row_after "$README" BSD-3-Clause "| $(code ISC) | Any dependency except GPL ones |"
+  run_check --markdown "$README" "$HEADING"
+  expect_status 1
+  expect_output "$README: ISC: unknown condition"
+}
+
+Given_DataRowWithMoreThanPackages_When_Checking_Then_Fails() {
+  delete_row "$README" CC-BY-4.0
+  add_row_after "$README" MPL-2.0 "| $(code CC-BY-4.0) | Data packages only: $(code caniuse-lite) and any code |"
+  run_check --markdown "$README" "$HEADING"
+  expect_status 1
+  expect_output "$README: CC-BY-4.0: a data row lists only its packages"
+}
+
+Given_TableWithoutSeparatorRow_When_Checking_Then_Fails() {
+  grep -v '^|---|---|$' "$ROOT/$README" > "$ROOT/$README.tmp"
+  mv "$ROOT/$README.tmp" "$ROOT/$README"
+  run_check --markdown "$README" "$HEADING"
+  expect_status 1
+  expect_output "$README: the table has no separator row"
+}
+
+Given_RowWithAnExtraCell_When_Checking_Then_Fails() {
+  delete_row "$README" ISC
+  add_row_after "$README" BSD-3-Clause "| $(code ISC) | Any dependency | GPL too |"
+  run_check --markdown "$README" "$HEADING"
+  expect_status 1
+  expect_output "$README: a row has two cells"
+}
+
+Given_AlignedSeparatorRow_When_Checking_Then_Succeeds() {
+  sed 's/^|---|---|$/|:---|:---:|/' "$ROOT/$README" > "$ROOT/$README.tmp"
+  mv "$ROOT/$README.tmp" "$ROOT/$README"
+  run_check --markdown "$README" "$HEADING"
+  expect_status 0
+  expect_output "ok: $README matches the list"
+}
+
 Given_WrongHeading_When_Checking_Then_FailsWithoutATable() {
   run_check --markdown "$README" "## Licences"
   expect_status 1
@@ -348,6 +398,61 @@ Given_DenyTomlWithoutLicensesAllow_When_Checking_Then_Fails() {
   expect_output "deny.toml: no [licenses] allow list"
 }
 
+Given_DenyTomlAllowingOsiLicences_When_Checking_Then_Fails() {
+  write_deny_toml
+  replace_in_deny_toml 'confidence-threshold' 'allow-osi-fsf-free = "osi"'
+  run_check --deny-toml deny.toml
+  expect_status 1
+  expect_output "deny.toml: [licenses] key allow-osi-fsf-free isn't supported"
+}
+
+Given_DenyTomlWithDottedExceptionsAtTheRoot_When_Checking_Then_Fails() {
+  write_deny_toml
+  prepend_to_deny_toml 'licenses.exceptions = [{ crate = "some-code-crate", allow = ["CC-BY-4.0"] }]'
+  run_check --deny-toml deny.toml
+  expect_status 1
+  expect_output "deny.toml: write exceptions as [[licenses.exceptions]] tables"
+}
+
+Given_DenyTomlWithDottedAllowAtTheRoot_When_Checking_Then_ChecksIt() {
+  printf 'licenses.allow = ["MIT"]\n' > "$ROOT/deny.toml"
+  run_check --deny-toml deny.toml
+  expect_status 1
+  expect_output "deny.toml: [licenses] allow misses Apache-2.0"
+}
+
+Given_DenyTomlWithEmptyAllow_When_Checking_Then_Fails() {
+  printf '[licenses]\nallow = []\n' > "$ROOT/deny.toml"
+  run_check --deny-toml deny.toml
+  expect_status 1
+  expect_output "deny.toml: [licenses] allow misses MIT"
+}
+
+Given_DenyTomlWithLiteralStrings_When_Checking_Then_Succeeds() {
+  write_deny_toml
+  sed "s/\"/'/g" "$ROOT/deny.toml" > "$ROOT/deny.toml.tmp"
+  mv "$ROOT/deny.toml.tmp" "$ROOT/deny.toml"
+  run_check --deny-toml deny.toml
+  expect_status 0
+  expect_output "ok: deny.toml matches the list"
+}
+
+Given_DenyTomlWithLiteralStringException_When_Checking_Then_ChecksIt() {
+  write_deny_toml '' '[[licenses.exceptions]]' "crate = 'some-code-crate'" "allow = ['CC-BY-4.0']"
+  run_check --deny-toml deny.toml
+  expect_status 1
+  expect_output "deny.toml: exception for some-code-crate allows CC-BY-4.0"
+}
+
+Given_DenyTomlWithPrivateAndClarify_When_Checking_Then_Succeeds() {
+  write_deny_toml '' '[licenses.private]' 'ignore = true' '' '[[licenses.clarify]]' \
+    'crate = "ring"' 'expression = "MIT AND ISC AND OpenSSL"' \
+    'license-files = [{ path = "LICENSE", hash = 0xbd0eed23 }]'
+  run_check --deny-toml deny.toml
+  expect_status 0
+  expect_output "ok: deny.toml matches the list"
+}
+
 # --- Usage ------------------------------------------------------------------
 
 Given_MissingCopy_When_Checking_Then_FailsWithUsageError() {
@@ -395,6 +500,11 @@ tests=(
   Given_ReadmeWithAnotherDataPackage_When_Checking_Then_Fails
   Given_ReadmeInAnotherOrder_When_Checking_Then_FailsAndSaysSo
   Given_RowWithUnknownCondition_When_Checking_Then_Fails
+  Given_ConditionThatChangesTheMeaning_When_Checking_Then_Fails
+  Given_DataRowWithMoreThanPackages_When_Checking_Then_Fails
+  Given_TableWithoutSeparatorRow_When_Checking_Then_Fails
+  Given_RowWithAnExtraCell_When_Checking_Then_Fails
+  Given_AlignedSeparatorRow_When_Checking_Then_Succeeds
   Given_WrongHeading_When_Checking_Then_FailsWithoutATable
   Given_MatchingDenyToml_When_Checking_Then_Succeeds
   Given_DenyTomlExceptionWithCrateKey_When_Checking_Then_Succeeds
@@ -405,6 +515,13 @@ tests=(
   Given_DenyTomlExceptionForAnUnlistedCrate_When_Checking_Then_Fails
   Given_DenyTomlWithInlineExceptions_When_Checking_Then_FailsAsUnsupported
   Given_DenyTomlWithoutLicensesAllow_When_Checking_Then_Fails
+  Given_DenyTomlAllowingOsiLicences_When_Checking_Then_Fails
+  Given_DenyTomlWithDottedExceptionsAtTheRoot_When_Checking_Then_Fails
+  Given_DenyTomlWithDottedAllowAtTheRoot_When_Checking_Then_ChecksIt
+  Given_DenyTomlWithEmptyAllow_When_Checking_Then_Fails
+  Given_DenyTomlWithLiteralStrings_When_Checking_Then_Succeeds
+  Given_DenyTomlWithLiteralStringException_When_Checking_Then_ChecksIt
+  Given_DenyTomlWithPrivateAndClarify_When_Checking_Then_Succeeds
   Given_MissingCopy_When_Checking_Then_FailsWithUsageError
   Given_ListWithCopies_When_Running_Then_FailsWithUsageError
   Given_MarkdownWithoutHeading_When_Running_Then_PrintsUsage
