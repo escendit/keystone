@@ -18,6 +18,7 @@ jobs:
           {"name": "area/license", "color": "1E3A5F", "description": "Licenses and Legal"},
           {"name": "area/bug", "color": "d73a4a", "description": "Something isn't working as expected"},
           {"name": "area/feature", "color": "a2eeef", "description": "New feature or request"},
+          {"name": "blocked", "color": "D93F0B", "description": "Waiting on an answer or decision before work can continue"},
           {"name": "bug", "color": "d73a4a", "description": "Something isn't working"},
           {"name": "dependencies", "color": "9AF807", "description": "Dependency Updates"},
           {"name": "dependencies/cargo", "color": "CE422B", "description": "Cargo crate updates"},
