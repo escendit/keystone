@@ -297,6 +297,14 @@ Given_DataRowWithMoreThanPackages_When_Checking_Then_Fails() {
   expect_output "$README: CC-BY-4.0: a data row lists only its packages"
 }
 
+Given_DataRowWithoutPackages_When_Checking_Then_Fails() {
+  delete_row "$README" CC-BY-4.0
+  add_row_after "$README" MPL-2.0 "| $(code CC-BY-4.0) | Data packages only: none yet |"
+  run_check --markdown "$README" "$HEADING"
+  expect_status 1
+  expect_output "$README: CC-BY-4.0: a data licence names its packages"
+}
+
 Given_TableWithoutSeparatorRow_When_Checking_Then_Fails() {
   grep -v '^|---|---|$' "$ROOT/$README" > "$ROOT/$README.tmp"
   mv "$ROOT/$README.tmp" "$ROOT/$README"
@@ -502,6 +510,7 @@ tests=(
   Given_RowWithUnknownCondition_When_Checking_Then_Fails
   Given_ConditionThatChangesTheMeaning_When_Checking_Then_Fails
   Given_DataRowWithMoreThanPackages_When_Checking_Then_Fails
+  Given_DataRowWithoutPackages_When_Checking_Then_Fails
   Given_TableWithoutSeparatorRow_When_Checking_Then_Fails
   Given_RowWithAnExtraCell_When_Checking_Then_Fails
   Given_AlignedSeparatorRow_When_Checking_Then_Succeeds

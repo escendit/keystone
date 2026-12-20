@@ -177,7 +177,7 @@ read_table() {
         print "unmodified " licence
       } else if (starts(condition, "Data packages only:")) {
         rest = trim(substr(condition, length("Data packages only:") + 1))
-        if (rest == "") fail(licence ": a data licence names its packages")
+        if (index(rest, "`") == 0) fail(licence ": a data licence names its packages")
         if (rest !~ /^`[^`]+`([ \t]*,[ \t]*`[^`]+`)*$/) fail(licence ": a data row lists only its packages")
         packages = ""
         while (match(rest, /`[^`]+`/)) {
