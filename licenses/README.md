@@ -36,6 +36,7 @@ only definition. This page shows the same list for people, and CI fails when the
 | `BlueOak-1.0.0` | Any dependency |
 | `Zlib` | Any dependency |
 | `BSL-1.0` | Any dependency. The Boost licence, not the Business Source License `BUSL-1.1` |
+| `PostgreSQL` | Any dependency |
 | `MPL-2.0` | Unmodified dependencies only: taken from the registry as published, never vendored, copied, or patched (no Cargo `[patch]`, no `pnpm patch`). A patched copy needs maintainer approval. A shipped artifact that contains it names it in its SBOM |
 | `CC-BY-4.0` | Data packages only: `caniuse-lite` |
 | `CDLA-Permissive-2.0` | Data packages only: `webpki-roots` |
