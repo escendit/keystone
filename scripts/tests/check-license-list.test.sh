@@ -86,6 +86,7 @@ allow = [
   "BlueOak-1.0.0",
   "Zlib",
   "BSL-1.0", # the Boost licence
+  "PostgreSQL",
   "MPL-2.0",
 ]
 
@@ -174,6 +175,7 @@ any 0BSD
 any BlueOak-1.0.0
 any Zlib
 any BSL-1.0
+any PostgreSQL
 unmodified MPL-2.0
 data CC-BY-4.0 caniuse-lite
 data CDLA-Permissive-2.0 webpki-roots

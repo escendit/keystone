@@ -27,6 +27,7 @@ any 0BSD
 any BlueOak-1.0.0
 any Zlib
 any BSL-1.0 # the Boost licence, not the Business Source License BUSL-1.1
+any PostgreSQL
 unmodified MPL-2.0
 data CC-BY-4.0 caniuse-lite # browser-support data under Browserslist and Vite
 data CDLA-Permissive-2.0 webpki-roots # the Mozilla root certificates
